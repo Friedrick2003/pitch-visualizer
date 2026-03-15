@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Pitch Visualizer — Words to Storyboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#080810;
+      --surface:rgba(255,255,255,0.04);
+      --surface2:rgba(255,255,255,0.07);
+      --border:rgba(255,255,255,0.08);
+      --border2:rgba(255,255,255,0.16);
+      --text:#f0f0fa;
+      --muted:rgba(200,200,230,0.55);
+      --muted2:rgba(200,200,230,0.32);
+      --accent:#e94560;
+      --accent2:#ff8a65;
+      --blue:#4fc3f7;
+      --gold:#ffd54f;
+    }
+    html{scroll-behavior:smooth}
+    body{
+      font-family:'Inter',sans-serif;
+      background:var(--bg);
+      color:var(--text);
+      min-height:100vh;
+      overflow-x:hidden;
+    }
+
+    /* ── FILM GRAIN OVERLAY ── */
+    body::after{
+      content:'';position:fixed;inset:0;pointer-events:none;z-index:999;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      opacity:0.5;
+    }
+
+    /* ── STAR CANVAS ── */
+    #star-canvas{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:0.4}
+
+    /* ── ORBS ── */
+    .orb{position:fixed;border-radius:50%;filter:blur(100px);pointer-events:none;z-index:0}
+    .orb1{width:500px;height:500px;background:radial-gradient(circle,rgba(233,69,96,0.12) 0%,transparent 70%);top:-150px;left:-100px;animation:od 22s ease-in-out infinite alternate}
+    .orb2{width:400px;height:400px;background:radial-gradient(circle,rgba(79,195,247,0.1) 0%,transparent 70%);bottom:-100px;right:-100px;animation:od 18s ease-in-out infinite alternate-reverse}
+    @keyframes od{0%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,-30px) scale(1.08)}100%{transform:translate(-20px,50px) scale(0.92)}}
+
+    /* ── LAYOUT ── */
+    .page{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:0 24px 100px}
+
+    /* ── HEADER ── */
+    .header{
+      padding:60px 0 50px;
+      display:flex;align-items:flex-end;justify-content:space-between;
+      border-bottom:1px solid var(--border);
+      margin-bottom:48px;
+    }
+    .header-left{}
+    .header-tag{
+      font-size:0.68rem;font-weight:600;letter-spacing:0.2em;text-transform:uppercase;
+      color:var(--accent);margin-bottom:10px;
+      display:flex;align-items:center;gap:8px;
+    }
+    .header-tag::before{content:'';width:24px;height:1px;background:var(--accent)}
+    h1{
+      font-family:'Bebas Neue',sans-serif;
+      font-size:clamp(3rem,7vw,5.5rem);
+      letter-spacing:0.04em;line-height:0.95;
+      background:linear-gradient(135deg,#fff 40%,var(--accent2));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    }
+    .header-sub{
+      font-size:0.88rem;color:var(--muted);margin-top:12px;max-width:420px;line-height:1.6;
+    }
+    .api-badges{display:flex;gap:8px;flex-wrap:wrap;align-self:flex-start;margin-top:8px}
+    .api-badge{
+      font-size:0.68rem;font-family:'JetBrains Mono',monospace;
+      padding:4px 10px;border-radius:4px;
+      display:flex;align-items:center;gap:5px;
+    }
+    .api-badge.ok{background:rgba(76,175,80,0.12);border:1px solid rgba(76,175,80,0.3);color:#81c784}
+    .api-badge.no{background:rgba(233,69,96,0.1);border:1px solid rgba(233,69,96,0.25);color:#ef5350}
+
+    /* ── INPUT SECTION ── */
+    .input-section{
+      display:grid;grid-template-columns:1fr 340px;gap:24px;margin-bottom:40px;
+    }
+    @media(max-width:860px){.input-section{grid-template-columns:1fr}}
+
+    .input-card,.config-card{
+      background:var(--surface);border:1px solid var(--border);
+      border-radius:16px;padding:28px;position:relative;overflow:hidden;
+    }
+    .input-card::before,.config-card::before{
+      content:'';position:absolute;top:0;left:0;right:0;height:1px;
+      background:linear-gradient(90deg,transparent,rgba(233,69,96,0.4),transparent);
+    }
+
+    .lbl{
+      font-size:0.67rem;font-weight:600;letter-spacing:0.15em;
+      text-transform:uppercase;color:var(--muted2);margin-bottom:10px;
+    }
+
+    textarea{
+      width:100%;background:rgba(0,0,0,0.3);
+      border:1px solid var(--border);
+      border-radius:10px;padding:16px 18px;color:var(--text);
+      font-family:'Inter',sans-serif;font-size:0.88rem;
+      line-height:1.75;resize:vertical;min-height:180px;outline:none;
+      transition:border-color 0.3s,box-shadow 0.3s;
+    }
+    textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(233,69,96,0.12)}
+    textarea::placeholder{color:var(--muted2)}
+
+    .char-row{display:flex;justify-content:flex-end;margin-top:6px}
+    .char-count{font-size:0.7rem;color:var(--muted2);font-family:'JetBrains Mono',monospace}
+
+    /* Sample narratives */
+    .samples-label{font-size:0.67rem;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted2);margin:18px 0 10px}
+    .sample-btns{display:flex;flex-direction:column;gap:7px}
+    .sample-btn{
+      background:rgba(0,0,0,0.2);border:1px solid var(--border);
+      border-radius:8px;padding:9px 12px;
+      font-size:0.74rem;color:var(--muted);cursor:pointer;
+      text-align:left;transition:all 0.2s;
+      display:flex;align-items:flex-start;gap:8px;
+    }
+    .sample-btn:hover{border-color:var(--accent);color:var(--text);transform:translateX(3px)}
+    .sample-btn-icon{font-size:1rem;flex-shrink:0;margin-top:1px}
+    .sample-btn-text{line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+    /* Style selector */
+    .style-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+    .style-opt{
+      background:rgba(0,0,0,0.2);border:1px solid var(--border);
+      border-radius:8px;padding:10px 12px;cursor:pointer;
+      display:flex;align-items:center;gap:8px;
+      transition:all 0.2s;
+    }
+    .style-opt:hover{border-color:var(--border2);transform:translateY(-1px)}
+    .style-opt.selected{border-color:var(--accent);background:rgba(233,69,96,0.1)}
+    .style-opt-icon{font-size:1.1rem}
+    .style-opt-name{font-size:0.76rem;font-weight:500}
+
+    /* LLM toggle */
+    .toggle-row{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:12px 0;border-top:1px solid var(--border);margin-top:18px;
+    }
+    .toggle-label{font-size:0.8rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+    .toggle-label-icon{font-size:0.9rem}
+    .toggle-wrap{position:relative;width:40px;height:22px;cursor:pointer}
+    .toggle-wrap input{opacity:0;width:0;height:0;position:absolute}
+    .toggle-track{
+      position:absolute;inset:0;background:rgba(255,255,255,0.1);
+      border:1px solid var(--border2);border-radius:11px;transition:all 0.3s;
+    }
+    .toggle-wrap input:checked+.toggle-track{background:var(--accent);border-color:var(--accent)}
+    .toggle-thumb{
+      position:absolute;top:3px;left:3px;width:14px;height:14px;
+      background:#fff;border-radius:50%;transition:transform 0.3s;
+    }
+    .toggle-wrap input:checked~.toggle-thumb{transform:translateX(18px)}
+
+    /* Generate button */
+    .gen-btn{
+      width:100%;margin-top:18px;padding:16px;
+      background:linear-gradient(135deg,var(--accent),var(--accent2));
+      border:none;border-radius:10px;
+      font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:0.08em;
+      color:#fff;cursor:pointer;
+      transition:all 0.25s cubic-bezier(0.34,1.56,0.64,1);
+      box-shadow:0 4px 24px rgba(233,69,96,0.3);
+      display:flex;align-items:center;justify-content:center;gap:10px;
+      position:relative;overflow:hidden;
+    }
+    .gen-btn:hover{transform:translateY(-2px);box-shadow:0 10px 36px rgba(233,69,96,0.45)}
+    .gen-btn:active{transform:scale(0.97)}
+    .gen-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+
+    /* ── PROGRESS ── */
+    #progress-section{display:none;margin-bottom:40px}
+    #progress-section.show{display:block;animation:fade-up 0.4s ease both}
+    .progress-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    .progress-title{font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:0.06em;color:var(--muted)}
+    .progress-track{height:3px;background:rgba(255,255,255,0.07);border-radius:99px;overflow:hidden}
+    .progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;transition:width 0.6s ease;border-radius:99px}
+    .progress-steps{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+    .step-pill{
+      font-size:0.72rem;font-family:'JetBrains Mono',monospace;
+      padding:4px 12px;border-radius:4px;
+      background:rgba(255,255,255,0.05);border:1px solid var(--border);
+      color:var(--muted2);transition:all 0.4s;
+    }
+    .step-pill.active{background:rgba(233,69,96,0.15);border-color:var(--accent);color:var(--accent)}
+    .step-pill.done{background:rgba(76,175,80,0.12);border-color:rgba(76,175,80,0.3);color:#81c784}
+
+    /* ── STORYBOARD ── */
+    #storyboard{display:none;margin-bottom:60px}
+    #storyboard.show{display:block;animation:fade-up 0.5s ease both}
+
+    .storyboard-header{
+      display:flex;align-items:center;justify-content:space-between;
+      margin-bottom:28px;padding-bottom:18px;
+      border-bottom:1px solid var(--border);
+    }
+    .sb-title{font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:0.06em}
+    .sb-meta{font-size:0.78rem;color:var(--muted);font-family:'JetBrains Mono',monospace}
+    .sb-actions{display:flex;gap:10px}
+    .sb-action-btn{
+      background:var(--surface);border:1px solid var(--border2);
+      border-radius:8px;padding:8px 16px;font-size:0.78rem;
+      color:var(--muted);cursor:pointer;transition:all 0.2s;
+      font-family:'Inter',sans-serif;
+    }
+    .sb-action-btn:hover{border-color:var(--accent);color:var(--text)}
+
+    /* Panels grid */
+    .panels-grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fill,minmax(340px,1fr));
+      gap:24px;
+    }
+
+    .panel{
+      background:var(--surface);border:1px solid var(--border);
+      border-radius:16px;overflow:hidden;
+      transition:all 0.3s ease;
+      animation:panel-reveal 0.6s cubic-bezier(0.16,1,0.3,1) both;
+      position:relative;
+    }
+    .panel:hover{border-color:var(--border2);transform:translateY(-4px);box-shadow:0 20px 50px rgba(0,0,0,0.5)}
+    @keyframes panel-reveal{
+      from{opacity:0;transform:translateY(24px) scale(0.96)}
+      to{opacity:1;transform:translateY(0) scale(1)}
+    }
+
+    .panel-number{
+      position:absolute;top:12px;left:12px;z-index:2;
+      font-family:'Bebas Neue',sans-serif;font-size:0.85rem;letter-spacing:0.1em;
+      background:rgba(0,0,0,0.7);padding:3px 10px;border-radius:4px;
+      border:1px solid rgba(255,255,255,0.15);color:var(--muted);
+    }
+    .panel-engine{
+      position:absolute;top:12px;right:12px;z-index:2;
+      font-size:0.62rem;font-family:'JetBrains Mono',monospace;
+      background:rgba(0,0,0,0.7);padding:3px 8px;border-radius:4px;
+      border:1px solid rgba(255,255,255,0.1);color:var(--muted2);
+    }
+
+    .panel-img{
+      width:100%;aspect-ratio:16/9;object-fit:cover;
+      display:block;background:#0a0a14;
+      transition:transform 0.4s ease;
+    }
+    .panel:hover .panel-img{transform:scale(1.02)}
+
+    /* Loading skeleton */
+    .panel-skeleton{
+      width:100%;aspect-ratio:16/9;background:var(--surface2);
+      display:flex;align-items:center;justify-content:center;
+      position:relative;overflow:hidden;
+    }
+    .panel-skeleton::after{
+      content:'';position:absolute;inset:0;
+      background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,0.04) 50%,transparent 100%);
+      animation:shimmer 1.5s ease infinite;
+    }
+    @keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+    .panel-skeleton-icon{font-size:2rem;opacity:0.2;z-index:1}
+
+    .panel-body{padding:18px 20px 20px}
+    .panel-scene-title{
+      font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:0.06em;
+      color:var(--accent);margin-bottom:8px;
+    }
+    .panel-text{
+      font-size:0.84rem;line-height:1.65;color:var(--muted);margin-bottom:12px;
+    }
+    .panel-prompt-toggle{
+      font-size:0.68rem;font-family:'JetBrains Mono',monospace;
+      color:var(--muted2);cursor:pointer;padding:6px 10px;
+      background:rgba(255,255,255,0.03);border:1px solid var(--border);
+      border-radius:6px;display:inline-flex;align-items:center;gap:5px;
+      transition:all 0.2s;
+    }
+    .panel-prompt-toggle:hover{border-color:var(--border2);color:var(--muted)}
+    .panel-prompt{
+      margin-top:10px;padding:12px;
+      background:rgba(0,0,0,0.3);border:1px solid var(--border);
+      border-radius:8px;font-size:0.73rem;font-family:'JetBrains Mono',monospace;
+      color:var(--muted2);line-height:1.7;display:none;
+    }
+    .panel-prompt.show{display:block;animation:fade-up 0.3s ease both}
+
+    /* ── FILM STRIP BOTTOM DECORATION ── */
+    .filmstrip{
+      display:flex;align-items:center;gap:0;overflow:hidden;
+      margin-top:32px;opacity:0.15;
+    }
+    .film-hole{width:20px;height:14px;border:1px solid #fff;border-radius:3px;margin-right:8px;flex-shrink:0}
+
+    /* ── FOOTER ── */
+    .footer{
+      border-top:1px solid var(--border);padding:24px 0;
+      display:flex;align-items:center;justify-content:space-between;
+      font-size:0.74rem;color:var(--muted2);
+    }
+    .footer-logo{font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:0.1em;color:var(--muted)}
+
+    /* ── TOAST ── */
+    #toast{
+      position:fixed;bottom:28px;right:28px;
+      background:rgba(15,15,25,0.95);border:1px solid var(--border2);
+      border-radius:12px;padding:13px 20px;font-size:0.83rem;color:var(--text);
+      transform:translateY(60px) scale(0.95);opacity:0;
+      transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1);z-index:9999;
+      backdrop-filter:blur(16px);max-width:360px;
+    }
+    #toast.show{transform:translateY(0) scale(1);opacity:1}
+
+    /* ── SPIN ── */
+    .spin{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.25);border-top-color:#fff;border-radius:50%;animation:sp 0.7s linear infinite;vertical-align:middle}
+    @keyframes sp{to{transform:rotate(360deg)}}
+
+    @keyframes fade-up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+    @media(max-width:600px){
+      h1{font-size:2.8rem}
+      .header{flex-direction:column;align-items:flex-start;gap:20px}
+      .panels-grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="star-canvas"></canvas>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="page">
+
+  <!-- ── HEADER ── -->
+  <div class="header">
+    <div class="header-left">
+      <div class="header-tag">Pitch Visualizer</div>
+      <h1>WORDS TO<br>STORYBOARD</h1>
+      <p class="header-sub">Paste your narrative. AI deconstructs it into scenes, engineers cinematic prompts, and generates a visual storyboard in seconds.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+      <div class="api-badges" id="api-badges">
+        {% if api_status.anthropic %}
+        <div class="api-badge ok">🧠 AI Engine</div>
+        {% else %}
+        <div class="api-badge no">🧠 AI Engine</div>
+        {% endif %}
+        {% if api_status.stability %}
+        <div class="api-badge ok">🖼️ Stability AI</div>
+        {% elif api_status.openai %}
+        <div class="api-badge ok">🖼️ DALL-E 3</div>
+        {% else %}
+        <div class="api-badge no">🖼️ Image API</div>
+        {% endif %}
+        {% if api_status.nltk %}
+        <div class="api-badge ok">📝 NLTK</div>
+        {% else %}
+        <div class="api-badge no">📝 NLTK</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ── INPUT SECTION ── -->
+  <div class="input-section">
+
+    <!-- Left: Text input -->
+    <div class="input-card">
+      <div class="lbl">Narrative Text</div>
+      <textarea id="narrative" placeholder="Paste your customer success story, sales pitch, or any narrative here…
+
+Example: Acme Corp was struggling with a 40% customer churn rate that threatened their entire business. After discovering our platform, their team integrated it within a single sprint. Within 90 days, churn dropped to 8% while revenue grew by 35%. Today, Acme serves 3x more customers with the same team size." maxlength="5000"></textarea>
+      <div class="char-row"><span class="char-count"><span id="cc">0</span> / 5000</span></div>
+
+      <div class="samples-label">Load a sample narrative</div>
+      <div class="sample-btns" id="sample-btns"></div>
+    </div>
+
+    <!-- Right: Config -->
+    <div class="config-card">
+      <div class="lbl">Visual Style</div>
+      <div class="style-grid" id="style-grid"></div>
+
+      <div class="toggle-row">
+        <span class="toggle-label"><span class="toggle-label-icon">🧠</span> LLM Prompt Refinement</span>
+        <label class="toggle-wrap">
+          <input type="checkbox" id="llm-toggle" checked/>
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </div>
+
+      <button class="gen-btn" id="gen-btn" onclick="generate()">
+        <span id="gen-btn-inner">🎬 GENERATE STORYBOARD</span>
+      </button>
+
+      <div style="margin-top:16px;font-size:0.73rem;color:var(--muted2);line-height:1.6">
+        <strong style="color:var(--muted)">Pipeline:</strong> Sentence tokenization →
+        {% if api_status.anthropic %}AI prompt engineering{% else %}Rule-based prompt engineering{% endif %}
+        →
+        {% if api_status.stability %}Stability AI SDXL{% elif api_status.openai %}DALL-E 3{% else %}SVG Placeholder{% endif %}
+        → Visual storyboard
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── PROGRESS ── -->
+  <div id="progress-section">
+    <div class="progress-header">
+      <div class="progress-title" id="progress-title">GENERATING…</div>
+      <div style="font-size:0.75rem;color:var(--muted);font-family:'JetBrains Mono',monospace" id="progress-label">0 / 0 scenes</div>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="progress-steps" id="progress-steps"></div>
+  </div>
+
+  <!-- ── STORYBOARD OUTPUT ── -->
+  <div id="storyboard">
+    <div class="storyboard-header">
+      <div>
+        <div class="sb-title" id="sb-title">STORYBOARD</div>
+        <div class="sb-meta" id="sb-meta"></div>
+      </div>
+      <div class="sb-actions">
+        <button class="sb-action-btn" onclick="exportHTML()">⬇ Export HTML</button>
+        <button class="sb-action-btn" onclick="document.getElementById('storyboard').scrollIntoView({behavior:'smooth'})">↑ Top</button>
+      </div>
+    </div>
+    <div class="panels-grid" id="panels-grid"></div>
+
+    <!-- Decorative film strip -->
+    <div class="filmstrip" id="filmstrip"></div>
+  </div>
+
+  <!-- ── FOOTER ── -->
+  <div class="footer">
+    <div class="footer-logo">Pitch Visualizer</div>
+    <div>Challenge 2 · Narrative → Storyboard Pipeline</div>
+  </div>
+
+</div>
+<div id="toast"></div>
+
+<script>
+/* ── STAR CANVAS ── */
+(function(){
+  const c=document.getElementById('star-canvas'),ctx=c.getContext('2d');
+  let S=[],W,H;
+  function init(){W=c.width=innerWidth;H=c.height=innerHeight;S=Array.from({length:80},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.1+.2,sp:Math.random()*.12+.02,op:Math.random()*.5+.1,ph:Math.random()*Math.PI*2,spd:Math.random()*.015+.004}))}
+  function draw(){ctx.clearRect(0,0,W,H);S.forEach(s=>{s.ph+=s.spd;const o=s.op*(.7+.3*Math.sin(s.ph));ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(255,255,255,${o})`;ctx.fill();s.y-=s.sp;if(s.y<-2){s.y=H+2;s.x=Math.random()*W;}});requestAnimationFrame(draw);}
+  init();draw();addEventListener('resize',init);
+})();
+
+/* ── STYLES ── */
+const STYLES = {{ styles | tojson }};
+let selectedStyle = 'cinematic';
+
+const styleGrid = document.getElementById('style-grid');
+Object.entries(STYLES).forEach(([key,s])=>{
+  const el=document.createElement('div');
+  el.className='style-opt'+(key==='cinematic'?' selected':'');
+  el.dataset.key=key;
+  el.innerHTML=`<span class="style-opt-icon">${s.emoji}</span><span class="style-opt-name">${s.label}</span>`;
+  el.onclick=()=>{
+    document.querySelectorAll('.style-opt').forEach(x=>x.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedStyle=key;
+  };
+  styleGrid.appendChild(el);
+});
+
+/* ── SAMPLES ── */
+const SAMPLES = [
+  {
+    icon:'🚀',
+    title:'SaaS Growth Story',
+    text:`Acme Corp was bleeding customers at a 40% annual churn rate, threatening their entire business model. After discovering our platform, their engineering team integrated the full solution within a single two-week sprint. Within just 90 days, churn collapsed to 8% while monthly recurring revenue surged by 35%. Today, Acme proudly serves three times as many enterprise customers with the exact same headcount, and their NPS score has climbed to an industry-leading 72.`
+  },
+  {
+    icon:'🏥',
+    title:'Healthcare Transformation',
+    text:`City General Hospital was drowning under a mountain of paperwork, with nurses spending 40% of their shifts on administrative tasks instead of patient care. Our AI-powered workflow system was deployed across all 12 floors in under a week. Nursing administrative time dropped by 65%, allowing staff to reclaim over 2,000 hours of patient-facing care per month. Patient satisfaction scores hit a record high of 94%, and staff burnout rates fell dramatically.`
+  },
+  {
+    icon:'🛒',
+    title:'E-Commerce Scale-Up',
+    text:`FlashMart's website was crashing every major sale event, costing them an estimated $2M in lost revenue last Black Friday alone. After migrating to our cloud infrastructure, their platform handled 10x peak traffic without a single hiccup during this year's holiday season. Conversion rates climbed 28% thanks to sub-second load times, and their engineering team finally slept soundly on the biggest shopping nights of the year.`
+  },
+];
+
+const sampleBtns=document.getElementById('sample-btns');
+SAMPLES.forEach(s=>{
+  const btn=document.createElement('button');
+  btn.className='sample-btn';
+  btn.innerHTML=`<span class="sample-btn-icon">${s.icon}</span><span class="sample-btn-text"><strong style="color:var(--text);display:block;margin-bottom:2px;font-size:0.76rem">${s.title}</strong>${s.text.substring(0,80)}…</span>`;
+  btn.onclick=()=>{
+    document.getElementById('narrative').value=s.text;
+    document.getElementById('cc').textContent=s.text.length;
+  };
+  sampleBtns.appendChild(btn);
+});
+
+/* ── CHAR COUNTER ── */
+document.getElementById('narrative').addEventListener('input',function(){
+  document.getElementById('cc').textContent=this.value.length;
+});
+
+/* ── GENERATE ── */
+let currentStoryboard = null;
+
+async function generate(){
+  const text = document.getElementById('narrative').value.trim();
+  if(!text){toast('Please enter some narrative text first.');return;}
+  if(text.length < 50){toast('Please enter a longer narrative (at least 50 characters).');return;}
+
+  const style = selectedStyle;
+  const useLLM = document.getElementById('llm-toggle').checked;
+
+  // Reset UI
+  document.getElementById('storyboard').classList.remove('show');
+  document.getElementById('storyboard').style.display='none';
+  const prog = document.getElementById('progress-section');
+  prog.classList.add('show');
+
+  setBtn(true);
+  updateProgress(0,0,'Segmenting narrative…',[]);
+
+  try{
+    // Step 1: Quick segment preview
+    const segResp = await fetch('/segment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+    const segData = await segResp.json();
+    if(segData.error){toast('Error: '+segData.error);return;}
+
+    const n = segData.count;
+    const stepLabels = ['Segmenting','Engineering prompts','Generating images','Building storyboard'];
+    updateProgress(10, n, 'Engineering visual prompts…', stepLabels, 1);
+
+    // Step 2: Full generation (this takes time — show animated steps)
+    const steps = document.getElementById('progress-steps');
+    steps.innerHTML='';
+    segData.scenes.forEach(sc=>{
+      const pill=document.createElement('div');
+      pill.className='step-pill';
+      pill.id=`pill-${sc.id}`;
+      pill.textContent=`Scene ${sc.id}`;
+      steps.appendChild(pill);
+    });
+
+    updateProgress(20, n, `Generating ${n} scenes…`, stepLabels, 2);
+
+    // Animate pills as "loading"
+    let pillIdx=0;
+    const pillInterval = setInterval(()=>{
+      if(pillIdx < segData.scenes.length){
+        const pill=document.getElementById(`pill-${segData.scenes[pillIdx].id}`);
+        if(pill) pill.classList.add('active');
+        pillIdx++;
+      }
+    }, 400);
+
+    const resp = await fetch('/generate',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text,style,use_llm:useLLM})
+    });
+    clearInterval(pillInterval);
+
+    const data = await resp.json();
+    if(data.error){toast('Error: '+data.error);return;}
+
+    // Mark all pills done
+    data.storyboard.forEach(sc=>{
+      const pill=document.getElementById(`pill-${sc.id}`);
+      if(pill){pill.classList.remove('active');pill.classList.add('done');}
+    });
+
+    updateProgress(100, n, 'Storyboard ready!', stepLabels, 3);
+
+    // Step 3: Render storyboard
+    renderStoryboard(data);
+    currentStoryboard = data;
+
+    setTimeout(()=>{
+      document.getElementById('storyboard').scrollIntoView({behavior:'smooth',block:'start'});
+    }, 400);
+
+  }catch(err){
+    console.error(err);
+    toast('Generation failed. Check the server console for details.');
+  }finally{
+    setBtn(false);
+  }
+}
+
+function updateProgress(pct, total, label, steps, activeStep){
+  document.getElementById('progress-fill').style.width=pct+'%';
+  document.getElementById('progress-title').textContent=label.toUpperCase();
+  document.getElementById('progress-label').textContent=total>0?`${total} scenes`:'';
+}
+
+function renderStoryboard(data){
+  const grid = document.getElementById('panels-grid');
+  grid.innerHTML='';
+
+  data.storyboard.forEach((scene,idx)=>{
+    const delay = idx * 0.12;
+    const panel = document.createElement('div');
+    panel.className='panel';
+    panel.style.animationDelay=delay+'s';
+
+    // Image source
+    let imgEl='';
+    if(scene.image.type==='url'){
+      imgEl=`<img class="panel-img" src="${scene.image.url}" alt="Scene ${scene.id}" loading="lazy" onerror="this.style.display='none'"/>`;
+    } else if(scene.image.filename){
+      imgEl=`<img class="panel-img" src="/outputs/${scene.image.filename}" alt="Scene ${scene.id}" loading="lazy"/>`;
+    } else {
+      imgEl=`<div class="panel-skeleton"><span class="panel-skeleton-icon">🎬</span></div>`;
+    }
+
+    panel.innerHTML=`
+      <div style="position:relative">
+        ${imgEl}
+        <div class="panel-number">SCENE ${String(scene.id).padStart(2,'0')}</div>
+        <div class="panel-engine">${scene.image.engine}</div>
+      </div>
+      <div class="panel-body">
+        <div class="panel-scene-title">${scene.scene_title}</div>
+        <div class="panel-text">${scene.text}</div>
+        <div class="panel-prompt-toggle" onclick="togglePrompt(this)">
+          <span>▶</span> View engineered prompt
+        </div>
+        <div class="panel-prompt">${escHtml(scene.prompt)}</div>
+      </div>
+    `;
+    grid.appendChild(panel);
+  });
+
+  // Film strip decoration
+  const fs=document.getElementById('filmstrip');
+  fs.innerHTML=Array.from({length:30},()=>'<div class="film-hole"></div>').join('');
+
+  // Meta
+  document.getElementById('sb-title').textContent=`STORYBOARD · ${data.style_label.toUpperCase()}`;
+  document.getElementById('sb-meta').textContent=
+    `${data.total_scenes} scenes · ${data.engines_used.join(', ')} · ${data.llm_used?'AI-refined prompts':'Rule-based prompts'}`;
+
+  document.getElementById('storyboard').classList.add('show');
+  document.getElementById('storyboard').style.display='block';
+}
+
+function togglePrompt(el){
+  const promptEl=el.nextElementSibling;
+  const isOpen=promptEl.classList.toggle('show');
+  el.querySelector('span').textContent=isOpen?'▼':'▶';
+  el.childNodes[1].textContent=isOpen?' Hide prompt':' View engineered prompt';
+}
+
+/* ── EXPORT HTML ── */
+function exportHTML(){
+  if(!currentStoryboard){toast('Generate a storyboard first.');return;}
+  const d=currentStoryboard;
+  let html=`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><title>Storyboard — ${d.style_label}</title>
+<style>body{font-family:Georgia,serif;max-width:1100px;margin:40px auto;padding:0 20px;background:#0a0a12;color:#f0f0fa}
+h1{font-size:2.5rem;margin-bottom:8px;color:#e94560}
+.meta{color:#888;font-size:0.85rem;margin-bottom:40px;font-family:monospace}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:24px}
+.panel{background:#111122;border:1px solid #222;border-radius:12px;overflow:hidden}
+.panel img,.panel svg{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.body{padding:16px}
+.num{font-size:0.7rem;color:#e94560;font-family:monospace;margin-bottom:4px}
+.title{font-size:1rem;font-weight:bold;color:#fff;margin-bottom:8px}
+.text{font-size:0.85rem;color:#aaa;line-height:1.6;margin-bottom:10px}
+.prompt{font-size:0.72rem;color:#666;font-family:monospace;line-height:1.5;background:#0a0a0a;padding:10px;border-radius:6px}
+</style></head><body>
+<h1>Storyboard · ${d.style_label}</h1>
+<div class="meta">${d.total_scenes} scenes · ${d.engines_used.join(', ')} · Generated ${new Date().toLocaleString()}</div>
+<div class="grid">`;
+
+  d.storyboard.forEach(scene=>{
+    let imgTag='';
+    if(scene.image.type==='url') imgTag=`<img src="${scene.image.url}" alt="Scene ${scene.id}"/>`;
+    else if(scene.image.filename) imgTag=`<img src="outputs/${scene.image.filename}" alt="Scene ${scene.id}"/>`;
+    html+=`<div class="panel">${imgTag}<div class="body">
+<div class="num">SCENE ${String(scene.id).padStart(2,'0')}</div>
+<div class="title">${escHtml(scene.scene_title)}</div>
+<div class="text">${escHtml(scene.text)}</div>
+<div class="prompt">${escHtml(scene.prompt)}</div>
+</div></div>`;
+  });
+
+  html+='</div></body></html>';
+  const blob=new Blob([html],{type:'text/html'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='storyboard.html';
+  a.click();
+  toast('Storyboard exported as HTML!');
+}
+
+/* ── HELPERS ── */
+function setBtn(loading){
+  const btn=document.getElementById('gen-btn');
+  const inner=document.getElementById('gen-btn-inner');
+  btn.disabled=loading;
+  inner.innerHTML=loading?'<span class="spin"></span> GENERATING…':'🎬 GENERATE STORYBOARD';
+}
+function escHtml(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+let toastT;
+function toast(msg){
+  const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+  clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),4000);
+}
+</script>
+</body>
+</html>
